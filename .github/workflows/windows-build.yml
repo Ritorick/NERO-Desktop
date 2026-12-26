@@ -1,0 +1,52 @@
+name: Windows build (unsigned)
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build the client from repository source
+        working-directory: desktop
+        run: |
+          npm ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run package:windows
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Package the validated ZIP
+        run: |
+          python scripts/create-client-zip.py desktop/dist/NERO-win32-x64 release/NERO-Client.zip
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Get NSIS 3.13 (pinned archive)
+        run: |
+          $tmp = Join-Path $env:RUNNER_TEMP 'nsis-3.13.zip'
+          Invoke-WebRequest -Uri 'https://sourceforge.net/projects/nsis/files/NSIS%203/3.13/nsis-3.13.zip/download' -OutFile $tmp
+          $expected = 'ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8'
+          if ((Get-FileHash -LiteralPath $tmp -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expected) { throw 'NSIS SHA-256 mismatch' }
+          Expand-Archive -LiteralPath $tmp -DestinationPath (Join-Path $env:RUNNER_TEMP 'nero-nsis')
+          $compiler = @(Get-ChildItem -LiteralPath (Join-Path $env:RUNNER_TEMP 'nero-nsis') -Filter makensis.exe -Recurse -File | Where-Object { $_.Directory.Name -eq 'nsis-3.13' })
+          if ($compiler.Count -ne 1) { throw 'Unexpected NSIS archive layout' }
+          "MAKENSIS=$($compiler[0].FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Create unsigned installer
+        run: |
+          $version = (Get-Content desktop/package.json -Raw | ConvertFrom-Json).version
+          node desktop/installer/build-installer.cjs --zip release/NERO-Client.zip --out release/NERO-Setup.exe --makensis "$env:MAKENSIS" --version "$version" --server-url https://nero.nessdrop.com/
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-FileHash release/NERO-Client.zip,release/NERO-Setup.exe -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $([IO.Path]::GetFileName($_.Path))" } | Out-File release/SHA256SUMS.txt -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nero-windows-unsigned
+          path: release/
+          if-no-files-found: error
