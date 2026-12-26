@@ -32,7 +32,7 @@ jobs:
       - name: Get NSIS 3.13 (pinned archive)
         run: |
           $tmp = Join-Path $env:RUNNER_TEMP 'nsis-3.13.zip'
-          Invoke-WebRequest -Uri 'https://sourceforge.net/projects/nsis/files/NSIS%203/3.13/nsis-3.13.zip/download' -OutFile $tmp
+          Invoke-WebRequest -Uri 'https://downloads.sourceforge.net/project/nsis/NSIS%203/3.13/nsis-3.13.zip' -OutFile $tmp
           $expected = 'ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8'
           if ((Get-FileHash -LiteralPath $tmp -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expected) { throw 'NSIS SHA-256 mismatch' }
           Expand-Archive -LiteralPath $tmp -DestinationPath (Join-Path $env:RUNNER_TEMP 'nero-nsis')
