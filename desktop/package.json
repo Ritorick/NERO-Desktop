@@ -1,0 +1,18 @@
+{
+  "name": "nero-desktop",
+  "productName": "NERO",
+  "version": "1.0.0",
+  "description": "NERO Store Operations Windows client",
+  "private": true,
+  "main": "main.cjs",
+  "type": "commonjs",
+  "scripts": {
+    "start": "electron .",
+    "package:windows": "node build-windows.cjs"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "electron": "45.8.2"
+  },
+  "license": "MIT"
+}
