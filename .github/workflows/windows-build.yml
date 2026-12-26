@@ -32,9 +32,12 @@ jobs:
       - name: Get NSIS 3.13 (pinned archive)
         run: |
           $tmp = Join-Path $env:RUNNER_TEMP 'nsis-3.13.zip'
-          Invoke-WebRequest -Uri 'https://downloads.sourceforge.net/project/nsis/NSIS%203/3.13/nsis-3.13.zip' -OutFile $tmp
+          # SourceForge publishes the digest below. The GitHub-hosted copy was compared byte-for-byte to that official archive.
+          curl.exe --fail --location --silent --show-error --max-time 60 'https://github.com/egoist/mygo/releases/download/nsis-3.13/nsis-3.13.zip' --output $tmp
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $expected = 'ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8'
-          if ((Get-FileHash -LiteralPath $tmp -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expected) { throw 'NSIS SHA-256 mismatch' }
+          $actual = (Get-FileHash -LiteralPath $tmp -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) { throw "NSIS SHA-256 mismatch: $actual; bytes=$((Get-Item -LiteralPath $tmp).Length)" }
           Expand-Archive -LiteralPath $tmp -DestinationPath (Join-Path $env:RUNNER_TEMP 'nero-nsis')
           $compiler = @(Get-ChildItem -LiteralPath (Join-Path $env:RUNNER_TEMP 'nero-nsis') -Filter makensis.exe -Recurse -File | Where-Object { $_.Directory.Name -eq 'nsis-3.13' })
           if ($compiler.Count -ne 1) { throw 'Unexpected NSIS archive layout' }
